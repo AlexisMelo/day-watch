@@ -45,6 +45,8 @@ function demoBodies(): Record<string, string> {
         'DESCRIPTION:Réunion Microsoft Teams\\nRejoindre : https://teams.microsoft.com/l/meetup-join/demo',
       ]),
       event('pro-3', tomorrow, '10:00', '11:00', 'Comité de pilotage', ['LOCATION:Salle A']),
+      event('pro-4', today, '10:00', '10:30', 'Point budget trimestriel avec la direction financière'),
+      event('pro-5', today, '14:30', '14:45', 'Appel rapide avec le support informatique'),
     ]),
     'demo-gmail': calendar('Gmail', [
       event('gm-1', today, '09:30', '10:45', 'Atelier client Dupont', [
@@ -58,6 +60,7 @@ function demoBodies(): Record<string, string> {
     'demo-perso': calendar('Gmail perso', [
       event('pe-1', today, '12:30', '13:30', 'Déjeuner avec Sam'),
       event('pe-2', today, '17:30', '18:00', 'Rendez-vous médecin'),
+      event('pe-3', today, '07:00', '07:45', 'Footing'),
     ]),
   };
 }

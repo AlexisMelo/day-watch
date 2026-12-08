@@ -23,13 +23,18 @@ export function dayRange(day: Date): { start: number; end: number } {
   return { start: start.getTime(), end: end.getTime() };
 }
 
+/** Identifiant d'une occurrence, unique dans la journée affichée. */
+export function itemId(item: AgendaItem): string {
+  return `${item.feedId}|${item.key}`;
+}
+
 /** Sépare et trie les événements « journée entière » et ceux avec horaire. Supprime les doublons. */
 export function splitDay(items: AgendaItem[]): { allDay: AgendaItem[]; timed: AgendaItem[] } {
   const seen = new Set<string>();
   const allDay: AgendaItem[] = [];
   const timed: AgendaItem[] = [];
   for (const item of items) {
-    const id = `${item.feedId}|${item.key}`;
+    const id = itemId(item);
     if (seen.has(id)) continue;
     seen.add(id);
     (item.allDay ? allDay : timed).push(item);
@@ -44,12 +49,6 @@ export function statusAt(item: AgendaItem, now: number): EventStatus {
   if (item.start <= now && now < item.end) return 'current';
   if (item.start < now) return 'past';
   return 'upcoming';
-}
-
-/** Position de la barre « maintenant » : avant le premier événement qui commence après `now`. */
-export function nowLineIndex(timed: AgendaItem[], now: number): number {
-  const index = timed.findIndex((item) => item.start > now);
-  return index === -1 ? timed.length : index;
 }
 
 export function nextUpcoming(timed: AgendaItem[], now: number): AgendaItem | null {

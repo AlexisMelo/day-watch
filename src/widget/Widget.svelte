@@ -8,8 +8,8 @@
     formatDayTitle,
     formatDuration,
     formatSince,
+    itemId,
     nextUpcoming,
-    nowLineIndex,
     splitDay,
     statusAt,
   } from '../lib/agenda';
@@ -17,8 +17,10 @@
   import { startAlignedTicker } from '../lib/clock';
   import Icon from '../lib/Icon.svelte';
   import { FeedStore, type FeedIssue } from '../lib/store';
+  import { defaultTopMinute, minuteOfDay } from '../lib/timeline';
   import type { AgendaItem, AppConfig, EventStatus } from '../lib/types';
-  import EventRow from './EventRow.svelte';
+  import EventDetails from './EventDetails.svelte';
+  import Timeline from './Timeline.svelte';
 
   let { backend }: { backend: Backend } = $props();
 
@@ -27,7 +29,7 @@
   const LAYOUT_PERIOD = 5 * MINUTE;
   const RETRY_DELAY = 2 * MINUTE;
   const MAX_RETRIES = 3;
-  /** Sans action pendant ce délai, le widget revient sur aujourd'hui et se recentre sur l'heure. */
+  /** Sans action pendant ce délai, le widget revient sur aujourd'hui et sur la plage 9 h – 22 h. */
   const IDLE_DELAY = 5 * MINUTE;
 
   // Le backend est fixé une fois pour toutes au lancement de la fenêtre.
@@ -45,7 +47,7 @@
   let issues = $state<FeedIssue[]>([]);
   let expandedKey = $state<string | null>(null);
   let showIssues = $state(false);
-  let listEl = $state<HTMLElement>();
+  let timeline = $state<ReturnType<typeof Timeline>>();
 
   let lastInteraction = 0;
   let lastMinuteTick = Date.now();
@@ -65,12 +67,18 @@
     return config ? store.itemsFor(config, range.start, range.end) : [];
   });
   const view = $derived(splitDay(items));
-  const lineIndex = $derived(isToday ? nowLineIndex(view.timed, layoutNow) : -1);
+  const nowMinute = $derived(isToday ? minuteOfDay(layoutNow, range) : null);
   const nextItem = $derived(isToday ? nextUpcoming(view.timed, layoutNow) : null);
   const enabledFeeds = $derived(config?.feeds.filter((feed) => feed.enabled).length ?? 0);
   const total = $derived(view.timed.length + view.allDay.length);
+  const selected = $derived(
+    expandedKey ? ([...view.allDay, ...view.timed].find((item) => itemId(item) === expandedKey) ?? null) : null,
+  );
 
-  const rowId = (item: AgendaItem) => `${item.feedId}|${item.key}`;
+  function select(item: AgendaItem) {
+    const id = itemId(item);
+    expandedKey = expandedKey === id ? null : id;
+  }
 
   function statusOf(item: AgendaItem): EventStatus {
     if (isToday) return statusAt(item, layoutNow);
@@ -176,13 +184,11 @@
     void recenter();
   }
 
-  /** Fait défiler la liste pour garder la barre « maintenant » visible, sans gêner l'utilisateur. */
+  /** Revient sur la plage 9 h – 22 h (ou sur l'heure actuelle si elle en sort), sans gêner l'utilisateur. */
   async function recenter(force = false) {
     if (!force && Date.now() - lastInteraction < IDLE_DELAY) return;
     await tick();
-    if (!listEl) return;
-    const line = listEl.querySelector<HTMLElement>('[data-now-line]');
-    listEl.scrollTop = line ? Math.max(0, line.offsetTop - listEl.clientHeight * 0.35) : 0;
+    timeline?.scrollToMinute(defaultTopMinute(nowMinute));
   }
 
   // --- Actions -----------------------------------------------------------------
@@ -195,8 +201,12 @@
     touch();
     dayOffset += delta;
     expandedKey = null;
-    if (dayOffset === 0) void recenter(true);
-    else if (listEl) listEl.scrollTop = 0;
+    void recenter(true);
+  }
+
+  function onKey(event: KeyboardEvent) {
+    touch();
+    if (event.key === 'Escape') expandedKey = null;
   }
 
   function goToday() {
@@ -255,7 +265,7 @@
   style:--panel-alpha={config?.opacity ?? 0.96}
   onpointerdown={touch}
   onwheel={touch}
-  onkeydown={touch}
+  onkeydown={onKey}
 >
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header class="header" onmousedown={onHeaderPointer}>
@@ -302,15 +312,21 @@
 
   {#if view.allDay.length}
     <div class="allday">
-      {#each view.allDay as item (rowId(item))}
-        <span class="chip" style:--feed={item.color} title="{item.title} · {item.feedName}">
+      {#each view.allDay as item (itemId(item))}
+        <button
+          class="chip"
+          class:selected={expandedKey === itemId(item)}
+          style:--feed={item.color}
+          title="{item.title} · {item.feedName}"
+          onclick={() => select(item)}
+        >
           {item.title}
-        </span>
+        </button>
       {/each}
     </div>
   {/if}
 
-  <div class="list" bind:this={listEl}>
+  <div class="body">
     {#if loadError}
       <p class="message error">{loadError}</p>
     {/if}
@@ -322,26 +338,28 @@
         <button class="primary" onclick={() => backend.openSettings()}>Ouvrir les réglages</button>
       </div>
     {:else}
-      {#each view.timed as item, index (rowId(item))}
-        {@const status = statusOf(item)}
-        {#if index === lineIndex}
-          <div class="now-line" data-now-line><span>{formatClock(clockNow)}</span><i></i></div>
-        {/if}
-        <EventRow
-          {item}
-          {status}
+      <Timeline
+        bind:this={timeline}
+        items={view.timed}
+        {range}
+        {nowMinute}
+        clockLabel={formatClock(clockNow)}
+        selectedId={expandedKey}
+        {statusOf}
+        {noteOf}
+        onselect={select}
+      />
+      {#if total === 0 && !syncing}
+        <p class="empty">Aucun rendez-vous {isToday ? "aujourd'hui" : 'ce jour-là'}.</p>
+      {/if}
+      {#if selected}
+        <EventDetails
+          item={selected}
           {range}
-          note={noteOf(item, status)}
-          expanded={expandedKey === rowId(item)}
-          ontoggle={() => (expandedKey = expandedKey === rowId(item) ? null : rowId(item))}
+          note={selected.allDay ? null : noteOf(selected, statusOf(selected))}
+          onclose={() => (expandedKey = null)}
           onjoin={(url) => backend.openUrl(url)}
         />
-      {/each}
-      {#if isToday && lineIndex === view.timed.length}
-        <div class="now-line" data-now-line><span>{formatClock(clockNow)}</span><i></i></div>
-      {/if}
-      {#if total === 0 && !syncing}
-        <p class="message">Aucun rendez-vous {isToday ? "aujourd'hui" : 'ce jour-là'}.</p>
       {/if}
     {/if}
   </div>
@@ -470,38 +488,46 @@
   .chip {
     max-width: 100%;
     padding: 2px 8px;
+    border: 0;
     border-radius: 6px;
+    font: inherit;
     font-size: 11.5px;
     background: color-mix(in srgb, var(--feed) 18%, transparent);
     color: var(--fg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .chip:hover {
+    background: color-mix(in srgb, var(--feed) 28%, transparent);
+  }
+  .chip.selected {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
   }
 
-  .list {
+  .body {
     position: relative;
     flex: 1;
-    overflow-y: auto;
-    padding: 8px 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 3px;
   }
-
-  .now-line {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 2px 10px;
-    font-size: 11px;
-    color: var(--danger);
-    font-variant-numeric: tabular-nums;
-  }
-  .now-line i {
-    flex: 1;
-    height: 1px;
-    background: var(--danger);
+  .empty {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--fg-2);
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 4;
   }
 
   .message {

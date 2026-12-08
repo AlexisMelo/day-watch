@@ -7,10 +7,11 @@ Widget Windows flottant qui affiche **l'agenda du jour** en continu, par-dessus 
 ## Fonctionnalités (version 1)
 
 - Fenêtre sans bordure, **toujours au premier plan** (désactivable), déplaçable, redimensionnable ; position et taille mémorisées ; recentrée si l'écran a été débranché.
-- Vue du jour : événements « journée entière » en haut, rendez-vous passés grisés, rendez-vous **en cours** mis en avant avec le temps restant, **prochain** rendez-vous « dans X min ».
+- Vue du jour sur **24 heures** : chaque rendez-vous est placé selon son horaire réel ; la plage **9 h – 22 h** remplit la hauteur du widget, on fait défiler pour voir le reste. Les rendez-vous simultanés se partagent la largeur en colonnes ; un titre trop long pour la place est coupé.
+- Événements « journée entière » en haut, rendez-vous passés grisés, rendez-vous **en cours** mis en avant avec le temps restant, **prochain** rendez-vous « dans X min ».
 - Barre « maintenant » : l'heure affichée change chaque minute, mais la position de la barre et les statuts ne sont recalculés que **toutes les 5 minutes** (alignées sur 10:00, 10:05…), pour ne rien coûter au PC.
-- Navigation jour précédent / suivant ; retour automatique sur aujourd'hui après 5 min d'inactivité ; passage au jour suivant à minuit.
-- Détails d'un rendez-vous au clic : lieu, description, bouton **Rejoindre la visio** (Meet, Teams, Zoom, Webex…).
+- Navigation jour précédent / suivant ; retour automatique sur aujourd'hui et sur la plage 9 h – 22 h après 5 min d'inactivité ; passage au jour suivant à minuit.
+- Détails d'un rendez-vous au clic : titre complet, lieu, description, bouton **Rejoindre la visio** (Meet, Teams, Zoom, Webex…). Échap pour fermer.
 - Autant d'agendas que voulu, chacun avec un nom, une couleur et un interrupteur ; bouton « Tester » pour vérifier un lien.
 - Actualisation **toutes les 15 minutes** (réglable de 5 à 60 min) et à la demande ; nouvelle tentative après 2 min en cas d'erreur ; resynchronisation au réveil du PC.
 - **Copie locale** de chaque agenda : affichage hors ligne ; un agenda en erreur est signalé sans bloquer les autres.

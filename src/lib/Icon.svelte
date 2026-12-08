@@ -13,7 +13,8 @@
     | 'eye'
     | 'eye-off'
     | 'grip'
-    | 'calendar';
+    | 'calendar'
+    | 'close';
 </script>
 
 <script lang="ts">
@@ -62,5 +63,7 @@
     <path d="M20 14l-6 6" /><path d="M20 8L8 20" />
   {:else if name === 'calendar'}
     <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18" /><path d="M8 3v4" /><path d="M16 3v4" />
+  {:else if name === 'close'}
+    <path d="M6 6l12 12" /><path d="M18 6L6 18" />
   {/if}
 </svg>

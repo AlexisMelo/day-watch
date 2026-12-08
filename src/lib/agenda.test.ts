@@ -8,7 +8,6 @@ import {
   formatSince,
   formatTimeRange,
   nextUpcoming,
-  nowLineIndex,
   splitDay,
   statusAt,
 } from './agenda';
@@ -53,7 +52,7 @@ describe('journée', () => {
   });
 });
 
-describe('statuts et barre « maintenant »', () => {
+describe('statuts et prochain rendez-vous', () => {
   const timed = splitDay([
     item('B', '11:00', '11:30'),
     item('A', '09:30', '10:45'),
@@ -63,12 +62,6 @@ describe('statuts et barre « maintenant »', () => {
 
   it('trie et dédoublonne', () => {
     expect(timed.map((i) => i.title)).toEqual(['A', 'B', 'C']);
-  });
-
-  it('place la barre après l’événement en cours', () => {
-    expect(nowLineIndex(timed, at('10:20'))).toBe(1);
-    expect(nowLineIndex(timed, at('08:00'))).toBe(0);
-    expect(nowLineIndex(timed, at('20:00'))).toBe(3);
   });
 
   it('donne le statut de chaque événement', () => {
