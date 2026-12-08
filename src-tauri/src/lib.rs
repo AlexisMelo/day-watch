@@ -1,5 +1,6 @@
 mod config;
 mod feeds;
+mod placement;
 mod todos;
 mod tray;
 
@@ -244,6 +245,18 @@ fn open_settings(app: AppHandle) {
     show_settings(&app);
 }
 
+/// Ajuste la hauteur du widget quand la liste à faire grandit ou rétrécit (pixels logiques).
+#[tauri::command]
+fn fit_widget_height(window: WebviewWindow, height: f64, min_height: f64) -> Result<f64, String> {
+    if window.label() != MAIN {
+        return Err("Réservé au widget".into());
+    }
+    if !height.is_finite() || !min_height.is_finite() {
+        return Err("Hauteur invalide".into());
+    }
+    placement::fit_height(&window, height, min_height).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn get_todos(state: State<'_, AppState>) -> Vec<Todo> {
     state.lock_todos().clone()
@@ -334,6 +347,7 @@ pub fn run() {
             sync_feed,
             test_feed,
             open_settings,
+            fit_widget_height,
             get_todos,
             save_todos
         ])

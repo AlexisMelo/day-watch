@@ -24,6 +24,11 @@ export interface Backend {
   onRefreshRequested(handler: () => void): Promise<() => void>;
   startDragging(): void;
   startResizing(): void;
+  /**
+   * Donne au widget la hauteur voulue (pixels CSS) sans sortir de l'écran, et la hauteur
+   * minimale en dessous de laquelle on ne peut plus le réduire à la main. Renvoie la hauteur obtenue.
+   */
+  fitHeight(height: number, minHeight: number): Promise<number>;
   /** Mémorise position et taille de la fenêtre quand on la déplace (enregistrement différé). */
   rememberGeometry(): Promise<() => void>;
 }
@@ -57,6 +62,7 @@ function tauriBackend(): Backend {
     onRefreshRequested: (handler) => listen('refresh-requested', () => handler()),
     startDragging: () => void getCurrentWindow().startDragging(),
     startResizing: () => void getCurrentWindow().startResizeDragging('SouthEast'),
+    fitHeight: (height, minHeight) => invoke<number>('fit_widget_height', { height, minHeight }),
     async rememberGeometry() {
       const window = getCurrentWindow();
       let timer: ReturnType<typeof setTimeout> | undefined;

@@ -142,6 +142,8 @@ export function createDemoBackend(): Backend {
     onRefreshRequested: async () => () => {},
     startDragging: () => {},
     startResizing: () => {},
+    // Dans le navigateur, le widget prend simplement la hauteur voulue dans la page.
+    fitHeight: async (height) => height,
     rememberGeometry: async () => () => {},
   };
 }

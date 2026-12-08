@@ -32,6 +32,11 @@
   const MAX_RETRIES = 3;
   /** Sans action pendant ce délai, le widget revient sur aujourd'hui et sur la plage horaire réglée. */
   const IDLE_DELAY = 5 * MINUTE;
+  /** Hauteur minimale de l'agenda quand on réduit la fenêtre à la main. */
+  const MIN_CALENDAR = 150;
+  const CALENDAR_KEY = 'day-watch.calendar-height';
+  /** Nos propres changements de taille arrivent un peu après la commande : on ne les prend pas pour un geste. */
+  const OWN_RESIZE_GRACE = 400;
 
   // Le backend est fixé une fois pour toutes au lancement de la fenêtre.
   // svelte-ignore state_referenced_locally
@@ -49,6 +54,23 @@
   let expandedKey = $state<string | null>(null);
   let showIssues = $state(false);
   let timeline = $state<ReturnType<typeof Timeline>>();
+
+  // Hauteurs : l'agenda garde la sienne, tout ce qui l'entoure s'ajoute et la fenêtre suit.
+  let widgetEl = $state<HTMLElement>();
+  let headerEl = $state<HTMLElement>();
+  let bottomEl = $state<HTMLElement>();
+  let frameHeight = $state(0);
+  let headerHeight = $state(0);
+  let bottomHeight = $state(0);
+  let todoHeight = $state(0);
+  let todosReady = $state(false);
+  /** Hauteur de l'agenda (rangée « journée entière » comprise), choisie en redimensionnant la fenêtre. */
+  let calendarHeight = $state<number | null>(null);
+  /** En démo, la page ne peut pas agrandir la fenêtre du navigateur : le widget prend la hauteur voulue. */
+  let demoHeight = $state<number | null>(null);
+  let fitTarget: { height: number; min: number } | null = null;
+  let fitting = false;
+  let ignoreResizeUntil = 0;
 
   let lastInteraction = 0;
   let lastMinuteTick = Date.now();
@@ -74,6 +96,7 @@
   const nextItem = $derived(isToday ? nextUpcoming(view.timed, layoutNow) : null);
   const enabledFeeds = $derived(config?.feeds.filter((feed) => feed.enabled).length ?? 0);
   const total = $derived(view.timed.length + view.allDay.length);
+  const extrasHeight = $derived(frameHeight + headerHeight + todoHeight + bottomHeight);
   const selected = $derived(
     expandedKey ? ([...view.allDay, ...view.timed].find((item) => itemId(item) === expandedKey) ?? null) : null,
   );
@@ -160,6 +183,72 @@
       syncTimer = setTimeout(sync, next.refreshMinutes * MINUTE);
     }
   }
+
+  // --- Taille de la fenêtre ------------------------------------------------------
+
+  function storedCalendarHeight(): number | null {
+    try {
+      const value = Number(localStorage.getItem(CALENDAR_KEY));
+      return Number.isFinite(value) && value >= MIN_CALENDAR ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function storeCalendarHeight(value: number) {
+    try {
+      localStorage.setItem(CALENDAR_KEY, String(value));
+    } catch {
+      // Sans stockage, la hauteur sera recalculée au prochain lancement.
+    }
+  }
+
+  /** Hauteur de l'agenda au lancement : celle de la dernière fois, sinon toute la place hors en-tête et pied. */
+  function initialCalendarHeight(): number {
+    const stored = storedCalendarHeight();
+    if (stored !== null) return stored;
+    const chrome = frameHeight + (headerEl?.offsetHeight ?? 0) + (bottomEl?.offsetHeight ?? 0);
+    return Math.max(MIN_CALENDAR, Math.round(window.innerHeight - chrome));
+  }
+
+  /** Envoie la hauteur voulue à la fenêtre ; si plusieurs demandes se suivent, seule la dernière part. */
+  async function fitWindow(height: number, min: number) {
+    fitTarget = { height, min };
+    if (fitting) return;
+    fitting = true;
+    ignoreResizeUntil = Infinity;
+    while (fitTarget) {
+      const next = fitTarget;
+      fitTarget = null;
+      try {
+        const applied = await backend.fitHeight(next.height, next.min);
+        if (backend.demo) demoHeight = applied;
+      } catch {
+        // La fenêtre garde sa taille : la liste défile dans la place disponible.
+      }
+    }
+    fitting = false;
+    ignoreResizeUntil = Date.now() + OWN_RESIZE_GRACE;
+  }
+
+  /** Fenêtre redimensionnée à la main : la différence revient à l'agenda, la liste garde sa place. */
+  function onWindowResize() {
+    if (backend.demo || calendarHeight === null || Date.now() < ignoreResizeUntil) return;
+    const next = Math.max(MIN_CALENDAR, Math.round(window.innerHeight - extrasHeight));
+    if (next === calendarHeight) return;
+    calendarHeight = next;
+    storeCalendarHeight(next);
+  }
+
+  // La liste à faire et le détail des erreurs s'ajoutent sous l'agenda : la fenêtre s'allonge
+  // ou raccourcit d'autant, l'agenda garde sa hauteur.
+  $effect(() => {
+    if (calendarHeight === null || !todosReady || headerHeight === 0) return;
+    const height = Math.round(calendarHeight + extrasHeight);
+    const current = backend.demo ? demoHeight : window.innerHeight;
+    if (current !== null && Math.abs(height - current) < 1) return;
+    void fitWindow(height, Math.round(MIN_CALENDAR + extrasHeight));
+  });
 
   // --- Temps -----------------------------------------------------------------
 
@@ -252,6 +341,8 @@
     keep(backend.onConfigChanged(applyConfig));
     keep(backend.onRefreshRequested(refreshNow));
     keep(backend.rememberGeometry());
+    if (widgetEl) frameHeight = widgetEl.offsetHeight - widgetEl.clientHeight;
+    calendarHeight = initialCalendarHeight();
     backend
       .getConfig()
       .then(applyConfig)
@@ -265,16 +356,20 @@
   });
 </script>
 
+<svelte:window onresize={onWindowResize} />
+
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="widget"
+  bind:this={widgetEl}
+  style:height={demoHeight !== null ? `${demoHeight}px` : undefined}
   style:--panel-alpha={config?.opacity ?? 0.96}
   onpointerdown={touch}
   onwheel={touch}
   onkeydown={onKey}
 >
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <header class="header" onmousedown={onHeaderPointer}>
+  <header class="header" bind:this={headerEl} bind:offsetHeight={headerHeight} onmousedown={onHeaderPointer}>
     <div class="heading">
       <div class="day" title={formatDayTitle(viewDate)}>{formatDayTitle(viewDate)}</div>
       <div class="meta">
@@ -316,88 +411,96 @@
     </div>
   </header>
 
-  {#if view.allDay.length}
-    <div class="allday">
-      {#each view.allDay as item (itemId(item))}
-        <button
-          class="chip"
-          class:selected={expandedKey === itemId(item)}
-          style:--feed={item.color}
-          title="{item.title} · {item.feedName}"
-          onclick={() => select(item)}
-        >
-          {item.title}
-        </button>
-      {/each}
-    </div>
-  {/if}
-
-  <div class="body">
-    {#if loadError}
-      <p class="message error">{loadError}</p>
-    {/if}
-    {#if !config}
-      <p class="message">Chargement…</p>
-    {:else if config.feeds.length === 0}
-      <div class="message">
-        <p>Ajoute les liens iCal de tes agendas pour commencer.</p>
-        <button class="primary" onclick={() => backend.openSettings()}>Ouvrir les réglages</button>
+  <div
+    class="calendar"
+    class:sized={calendarHeight !== null}
+    style:height={calendarHeight !== null ? `${calendarHeight}px` : undefined}
+  >
+    {#if view.allDay.length}
+      <div class="allday">
+        {#each view.allDay as item (itemId(item))}
+          <button
+            class="chip"
+            class:selected={expandedKey === itemId(item)}
+            style:--feed={item.color}
+            title="{item.title} · {item.feedName}"
+            onclick={() => select(item)}
+          >
+            {item.title}
+          </button>
+        {/each}
       </div>
-    {:else}
-      <Timeline
-        bind:this={timeline}
-        items={view.timed}
-        {range}
-        view={dayView}
-        {nowMinute}
-        clockLabel={formatClock(clockNow)}
-        selectedId={expandedKey}
-        {statusOf}
-        {noteOf}
-        onselect={select}
-      />
-      {#if total === 0 && !syncing}
-        <p class="empty">Aucun rendez-vous {isToday ? "aujourd'hui" : 'ce jour-là'}.</p>
-      {/if}
-      {#if selected}
-        <EventDetails
-          item={selected}
-          {range}
-          note={selected.allDay ? null : noteOf(selected, statusOf(selected))}
-          onclose={() => (expandedKey = null)}
-          onjoin={(url) => backend.openUrl(url)}
-        />
-      {/if}
     {/if}
+
+    <div class="body">
+      {#if loadError}
+        <p class="message error">{loadError}</p>
+      {/if}
+      {#if !config}
+        <p class="message">Chargement…</p>
+      {:else if config.feeds.length === 0}
+        <div class="message">
+          <p>Ajoute les liens iCal de tes agendas pour commencer.</p>
+          <button class="primary" onclick={() => backend.openSettings()}>Ouvrir les réglages</button>
+        </div>
+      {:else}
+        <Timeline
+          bind:this={timeline}
+          items={view.timed}
+          {range}
+          view={dayView}
+          {nowMinute}
+          clockLabel={formatClock(clockNow)}
+          selectedId={expandedKey}
+          {statusOf}
+          {noteOf}
+          onselect={select}
+        />
+        {#if total === 0 && !syncing}
+          <p class="empty">Aucun rendez-vous {isToday ? "aujourd'hui" : 'ce jour-là'}.</p>
+        {/if}
+        {#if selected}
+          <EventDetails
+            item={selected}
+            {range}
+            note={selected.allDay ? null : noteOf(selected, statusOf(selected))}
+            onclose={() => (expandedKey = null)}
+            onjoin={(url) => backend.openUrl(url)}
+          />
+        {/if}
+      {/if}
+    </div>
   </div>
 
-  <TodoList {backend} />
+  <TodoList {backend} bind:height={todoHeight} bind:ready={todosReady} />
 
-  {#if showIssues && issues.length}
-    <div class="issue-panel" role="status">
-      {#each issues as issue (issue.feedId)}
-        <p>
-          <strong>{issue.name}</strong> : {issue.error}.
-          {issue.fromCache ? 'Dernière copie locale affichée.' : 'Aucune copie locale.'}
-        </p>
-      {/each}
-      <button class="link" onclick={() => backend.openSettings()}>Vérifier les liens dans les réglages</button>
-    </div>
-  {/if}
-
-  <footer class="footer">
-    <span class="count">
-      {total} rendez-vous · {enabledFeeds} agenda{enabledFeeds > 1 ? 's' : ''}
-    </span>
-    {#if issues.length}
-      <button class="issues" aria-expanded={showIssues} onclick={() => (showIssues = !showIssues)}>
-        <Icon name="alert" size={13} />
-        {issues.length} flux en erreur
-      </button>
+  <div class="bottom" bind:this={bottomEl} bind:offsetHeight={bottomHeight}>
+    {#if showIssues && issues.length}
+      <div class="issue-panel" role="status">
+        {#each issues as issue (issue.feedId)}
+          <p>
+            <strong>{issue.name}</strong> : {issue.error}.
+            {issue.fromCache ? 'Dernière copie locale affichée.' : 'Aucune copie locale.'}
+          </p>
+        {/each}
+        <button class="link" onclick={() => backend.openSettings()}>Vérifier les liens dans les réglages</button>
+      </div>
     {/if}
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <span class="grip" title="Redimensionner" onmousedown={onGripPointer}><Icon name="grip" size={12} /></span>
-  </footer>
+
+    <footer class="footer">
+      <span class="count">
+        {total} rendez-vous · {enabledFeeds} agenda{enabledFeeds > 1 ? 's' : ''}
+      </span>
+      {#if issues.length}
+        <button class="issues" aria-expanded={showIssues} onclick={() => (showIssues = !showIssues)}>
+          <Icon name="alert" size={13} />
+          {issues.length} flux en erreur
+        </button>
+      {/if}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <span class="grip" title="Redimensionner" onmousedown={onGripPointer}><Icon name="grip" size={12} /></span>
+    </footer>
+  </div>
 </div>
 
 <style>
@@ -414,6 +517,7 @@
   }
 
   .header {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -487,7 +591,22 @@
     }
   }
 
+  /* L'agenda garde sa hauteur ; avant de la connaître, il prend la place libre. */
+  .calendar {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .calendar.sized {
+    flex: none;
+  }
+  .bottom {
+    flex: none;
+  }
+
   .allday {
+    flex: none;
     display: flex;
     flex-wrap: wrap;
     gap: 6px;

@@ -15,7 +15,17 @@
   } from '../lib/todos';
   import type { TodoItem } from '../lib/types';
 
-  let { backend }: { backend: Backend } = $props();
+  let {
+    backend,
+    height = $bindable(0),
+    ready = $bindable(false),
+  }: {
+    backend: Backend;
+    /** Hauteur dont la liste a besoin pour tout montrer : la fenêtre s'allonge d'autant. */
+    height?: number;
+    /** Vrai une fois la liste lue (ou en échec) : sa hauteur ne bougera plus toute seule. */
+    ready?: boolean;
+  } = $props();
 
   /** Le temps de rattraper un élément coché par erreur. */
   const UNDO_DELAY = 6000;
@@ -29,6 +39,7 @@
   let lastDone = $state<RemovedTodo | null>(null);
   let field = $state<HTMLInputElement>();
   let list = $state<HTMLElement>();
+  let scroller = $state<HTMLElement>();
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
 
   // Le backend est fixé une fois pour toutes au lancement de la fenêtre.
@@ -44,11 +55,16 @@
     void persist($state.snapshot(next));
   }
 
+  /** Quand l'écran est trop petit pour allonger la fenêtre, la liste défile : on garde le champ visible. */
+  function revealField() {
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  }
+
   async function startAdding() {
     adding = true;
     await tick();
     field?.focus();
-    field?.scrollIntoView({ block: 'nearest' });
+    revealField();
   }
 
   function commitDraft(): boolean {
@@ -72,7 +88,7 @@
         return;
       }
       await tick();
-      field?.scrollIntoView({ block: 'nearest' });
+      revealField();
     } else if (event.key === 'Escape') {
       event.stopPropagation();
       draft = '';
@@ -116,78 +132,83 @@
         items = list;
         loaded = true;
       })
-      .catch((e) => (loadError = `Liste à faire indisponible : ${errorText(e)}`));
+      .catch((e) => (loadError = `Liste à faire indisponible : ${errorText(e)}`))
+      .finally(() => (ready = true));
     return () => clearTimeout(undoTimer);
   });
 </script>
 
-<section class="todos" aria-labelledby="todos-title">
-  <div class="head">
-    <h2 id="todos-title">
-      À faire
-      {#if items.length}<span class="count">{items.length}</span>{/if}
-    </h2>
-    <!-- Désactivé tant que la liste n'est pas lue : un ajout écraserait les éléments déjà enregistrés. -->
-    <button class="add" disabled={!loaded} onclick={startAdding}>
-      <Icon name="plus" size={13} />
-      Nouvel élément
-    </button>
-  </div>
-
-  <ul class="list" bind:this={list}>
-    {#each items as item (item.id)}
-      <li out:slide={{ duration: 160 }}>
-        <input
-          type="checkbox"
-          data-id={item.id}
-          title="Cocher quand c'est fait"
-          aria-label="Fait : {item.text}"
-          onchange={() => complete(item)}
-        />
-        <span class="text">{item.text}</span>
-      </li>
-    {/each}
-    {#if adding}
-      <li class="new">
-        <span class="box" aria-hidden="true"></span>
-        <input
-          bind:this={field}
-          bind:value={draft}
-          class="field"
-          type="text"
-          maxlength={MAX_TODO_CHARS}
-          placeholder="À quoi veux-tu penser ?"
-          aria-label="Nouvel élément"
-          onkeydown={onFieldKey}
-          onblur={onFieldBlur}
-        />
-      </li>
-    {/if}
-  </ul>
-
-  {#if lastDone}
-    <div class="undo" role="status">
-      <span class="done">« {lastDone.item.text} » fait</span>
-      <button class="link" onclick={undo}>Annuler</button>
+<section class="todos" aria-labelledby="todos-title" bind:this={scroller}>
+  <div class="content" bind:offsetHeight={height}>
+    <div class="head">
+      <h2 id="todos-title">
+        À faire
+        {#if items.length}<span class="count">{items.length}</span>{/if}
+      </h2>
+      <!-- Désactivé tant que la liste n'est pas lue : un ajout écraserait les éléments déjà enregistrés. -->
+      <button class="add" disabled={!loaded} onclick={startAdding}>
+        <Icon name="plus" size={13} />
+        Nouvel élément
+      </button>
     </div>
-  {/if}
-  {#if loadError}
-    <p class="error">{loadError}</p>
-  {:else if saveError}
-    <p class="error">
-      {saveError}
-      <button class="link" onclick={() => persist($state.snapshot(items))}>Réessayer</button>
-    </p>
-  {/if}
+
+    <ul class="list" bind:this={list}>
+      {#each items as item (item.id)}
+        <li out:slide={{ duration: 160 }}>
+          <input
+            type="checkbox"
+            data-id={item.id}
+            title="Cocher quand c'est fait"
+            aria-label="Fait : {item.text}"
+            onchange={() => complete(item)}
+          />
+          <span class="text">{item.text}</span>
+        </li>
+      {/each}
+      {#if adding}
+        <li class="new">
+          <span class="box" aria-hidden="true"></span>
+          <input
+            bind:this={field}
+            bind:value={draft}
+            class="field"
+            type="text"
+            maxlength={MAX_TODO_CHARS}
+            placeholder="À quoi veux-tu penser ?"
+            aria-label="Nouvel élément"
+            onkeydown={onFieldKey}
+            onblur={onFieldBlur}
+          />
+        </li>
+      {/if}
+    </ul>
+
+    {#if lastDone}
+      <div class="undo" role="status">
+        <span class="done">« {lastDone.item.text} » fait</span>
+        <button class="link" onclick={undo}>Annuler</button>
+      </div>
+    {/if}
+    {#if loadError}
+      <p class="error">{loadError}</p>
+    {:else if saveError}
+      <p class="error">
+        {saveError}
+        <button class="link" onclick={() => persist($state.snapshot(items))}>Réessayer</button>
+      </p>
+    {/if}
+  </div>
 </section>
 
 <style>
+  /* La fenêtre s'allonge pour tout montrer ; si l'écran n'y suffit pas, la liste défile. */
   .todos {
-    flex: none;
-    max-height: 35%;
+    flex: 1 1 auto;
     min-height: 0;
-    display: flex;
-    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .content {
     border-top: 1px solid var(--line);
   }
 
@@ -240,13 +261,9 @@
   }
 
   .list {
-    flex: 0 1 auto;
-    min-height: 0;
     margin: 0;
     padding: 0 0 4px;
     list-style: none;
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
   li {
     display: flex;
