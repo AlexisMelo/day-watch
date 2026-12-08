@@ -22,7 +22,7 @@ Widget Windows flottant qui affiche **l'agenda du jour** en continu, par-dessus 
 
 ## Installer
 
-Lancer `Day watch_0.1.0_x64-setup.exe` (installation pour l'utilisateur courant, sans droits administrateur), puis ouvrir **Réglages** depuis le widget ou l'icône près de l'horloge et coller les liens iCal.
+Lancer `Day watch_<version>_x64-setup.exe`, par exemple `Day watch_1.0.0_x64-setup.exe` (installation pour l'utilisateur courant, sans droits administrateur), puis ouvrir **Réglages** depuis le widget ou l'icône près de l'horloge et coller les liens iCal.
 
 ### Où trouver les liens iCal
 
@@ -36,6 +36,18 @@ Lancer `Day watch_0.1.0_x64-setup.exe` (installation pour l'utilisateur courant,
 - La liste À faire est enregistrée sur ce PC seulement, dans `%APPDATA%\com.daywatch.widget\todos.json`.
 - Les liens n'apparaissent dans aucun message d'erreur ni journal. Aucune donnée n'est envoyée ailleurs qu'aux serveurs des agendas eux-mêmes.
 - En cas de fuite d'un lien, le réinitialiser depuis Google ou Outlook.
+
+## Versions
+
+Numéro `MAJEUR.MINEUR.CORRECTIF`, augmenté à chaque intégration dans `main` :
+
+- **majeur** (1.0.0 → 2.0.0) : grande nouvelle version ;
+- **mineur** (1.0.0 → 1.1.0) : nouvelle fonctionnalité ;
+- **correctif** (1.0.0 → 1.0.1) : correction de bug.
+
+Quand un chiffre augmente, ceux qui le suivent repartent à 0 : 1.2.3 → 1.3.0 pour une fonctionnalité, 1.3.0 → 2.0.0 pour une nouvelle version majeure.
+
+Le numéro est écrit dans `package.json`, `src-tauri/tauri.conf.json` et `src-tauri/Cargo.toml` (les fichiers `package-lock.json` et `Cargo.lock` suivent). Chaque version porte un tag git `vX.Y.Z`. La 1.0.0 regroupe tout ce qui a été fait jusqu'ici.
 
 ## Développement
 
