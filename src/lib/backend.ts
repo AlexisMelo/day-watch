@@ -4,7 +4,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { saveWindowState, StateFlags } from '@tauri-apps/plugin-window-state';
 import { createDemoBackend } from './demo';
-import type { AppConfig, FeedResult } from './types';
+import type { AppConfig, FeedResult, TodoItem } from './types';
 
 /** Tout ce que l'interface demande à la partie native. Une version « démo » existe pour le navigateur. */
 export interface Backend {
@@ -15,6 +15,9 @@ export interface Backend {
   syncFeed(id: string): Promise<FeedResult>;
   testFeed(url: string): Promise<string>;
   openSettings(): Promise<void>;
+  getTodos(): Promise<TodoItem[]>;
+  /** Enregistre toute la liste à faire et la renvoie telle qu'enregistrée. */
+  saveTodos(items: TodoItem[]): Promise<TodoItem[]>;
   openUrl(url: string): Promise<void>;
   closeWindow(): Promise<void>;
   onConfigChanged(handler: (config: AppConfig) => void): Promise<() => void>;
@@ -44,6 +47,8 @@ function tauriBackend(): Backend {
     syncFeed: (id) => invoke<FeedResult>('sync_feed', { id }),
     testFeed: (url) => invoke<string>('test_feed', { url }),
     openSettings: () => invoke('open_settings'),
+    getTodos: () => invoke<TodoItem[]>('get_todos'),
+    saveTodos: (items) => invoke<TodoItem[]>('save_todos', { items }),
     openUrl: async (url) => {
       if (isSafeUrl(url)) await openUrl(url);
     },

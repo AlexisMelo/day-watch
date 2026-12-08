@@ -12,6 +12,7 @@ Widget Windows flottant qui affiche **l'agenda du jour** en continu, par-dessus 
 - Barre « maintenant » : l'heure affichée change chaque minute, mais la position de la barre et les statuts ne sont recalculés que **toutes les 5 minutes** (alignées sur 10:00, 10:05…), pour ne rien coûter au PC.
 - Navigation jour précédent / suivant ; retour automatique sur aujourd'hui et sur la plage horaire réglée après 5 min d'inactivité ; passage au jour suivant à minuit.
 - Détails d'un rendez-vous au clic : titre complet, lieu, description, bouton **Rejoindre la visio** (Meet, Teams, Zoom, Webex…). Échap pour fermer.
+- Liste **À faire** sous l'agenda, sans date : bouton « Nouvel élément » (Entrée pour enchaîner les ajouts, Échap pour fermer) ; un élément coché disparaît, avec quelques secondes pour **Annuler**.
 - Autant d'agendas que voulu, chacun avec un nom, une couleur et un interrupteur ; bouton « Tester » pour vérifier un lien.
 - Actualisation **toutes les 15 minutes** (réglable de 5 à 60 min) et à la demande ; nouvelle tentative après 2 min en cas d'erreur ; resynchronisation au réveil du PC.
 - **Copie locale** de chaque agenda : affichage hors ligne ; un agenda en erreur est signalé sans bloquer les autres.
@@ -32,6 +33,7 @@ Lancer `Day watch_0.1.0_x64-setup.exe` (installation pour l'utilisateur courant,
 
 - Les liens iCal donnent accès en lecture aux rendez-vous : ils sont stockés **uniquement sur ce PC**, dans `%APPDATA%\com.daywatch.widget\config.json`, jamais dans ce dépôt.
 - Les copies locales des agendas sont dans `%LOCALAPPDATA%\com.daywatch.widget\feeds\`.
+- La liste À faire est enregistrée sur ce PC seulement, dans `%APPDATA%\com.daywatch.widget\todos.json`.
 - Les liens n'apparaissent dans aucun message d'erreur ni journal. Aucune donnée n'est envoyée ailleurs qu'aux serveurs des agendas eux-mêmes.
 - En cas de fuite d'un lien, le réinitialiser depuis Google ou Outlook.
 
@@ -54,8 +56,8 @@ npm run tauri build    # installeur dans src-tauri/target/release/bundle/nsis/
 
 | Dossier | Rôle |
 |---|---|
-| `src-tauri/src/` | Partie native (Rust) : fenêtre, icône près de l'horloge, réglages, téléchargement et copie locale des agendas |
-| `src/lib/` | Lecture iCal (`ical.ts`, `timezones.ts`), calculs d'affichage (`agenda.ts`), synchronisation (`store.ts`), minuteries (`clock.ts`) |
+| `src-tauri/src/` | Partie native (Rust) : fenêtre, icône près de l'horloge, réglages, liste à faire, téléchargement et copie locale des agendas |
+| `src/lib/` | Lecture iCal (`ical.ts`, `timezones.ts`), calculs d'affichage (`agenda.ts`, `timeline.ts`), synchronisation (`store.ts`), minuteries (`clock.ts`), liste à faire (`todos.ts`) |
 | `src/widget/` | Le widget |
 | `src/settings/` | La fenêtre des réglages |
 | `tests/fixtures/` | Agendas iCal fictifs pour les tests |

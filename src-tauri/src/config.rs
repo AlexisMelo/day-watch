@@ -145,12 +145,7 @@ pub fn load(path: &Path) -> Config {
     match serde_json::from_str::<Config>(&text).map(Config::sanitized) {
         Ok(Ok(config)) => config,
         _ => {
-            let stamp = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map(|d| d.as_secs())
-                .unwrap_or_default();
-            let backup = path.with_extension(format!("json.illisible-{stamp}"));
-            let _ = fs::rename(path, &backup);
+            set_aside(path);
             log::warn!("Réglages illisibles, copie mise de côté et valeurs par défaut utilisées.");
             Config::default()
         }
@@ -159,13 +154,28 @@ pub fn load(path: &Path) -> Config {
 
 /// Écrit les réglages de façon atomique (fichier temporaire puis renommage).
 pub fn save(path: &Path, config: &Config) -> Result<(), String> {
+    write_json(path, config, "les réglages")
+}
+
+/// Renomme un fichier illisible en `*.json.illisible-<horodatage>` pour ne rien perdre.
+pub fn set_aside(path: &Path) {
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or_default();
+    let _ = fs::rename(path, path.with_extension(format!("json.illisible-{stamp}")));
+}
+
+/// Écrit un fichier JSON de façon atomique : une coupure en pleine écriture ne laisse
+/// jamais un fichier à moitié écrit. `what` nomme le contenu dans les messages d'erreur.
+pub fn write_json<T: Serialize>(path: &Path, value: &T, what: &str) -> Result<(), String> {
     if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir).map_err(|e| format!("Impossible de créer le dossier des réglages : {e}"))?;
+        fs::create_dir_all(dir).map_err(|e| format!("Impossible de créer le dossier de Day watch : {e}"))?;
     }
-    let json = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
+    let json = serde_json::to_string_pretty(value).map_err(|e| e.to_string())?;
     let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, json).map_err(|e| format!("Impossible d'écrire les réglages : {e}"))?;
-    fs::rename(&tmp, path).map_err(|e| format!("Impossible d'enregistrer les réglages : {e}"))
+    fs::write(&tmp, json).map_err(|e| format!("Impossible d'écrire {what} : {e}"))?;
+    fs::rename(&tmp, path).map_err(|e| format!("Impossible d'enregistrer {what} : {e}"))
 }
 
 #[cfg(test)]

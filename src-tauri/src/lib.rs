@@ -1,5 +1,6 @@
 mod config;
 mod feeds;
+mod todos;
 mod tray;
 
 use std::path::PathBuf;
@@ -8,6 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use config::Config;
 use feeds::FeedResult;
+use todos::Todo;
 use tauri::menu::CheckMenuItem;
 use tauri::{
     AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindow,
@@ -25,6 +27,8 @@ pub struct AppState {
     cache_dir: PathBuf,
     client: reqwest::Client,
     pin_item: Mutex<Option<CheckMenuItem<Wry>>>,
+    todos: Mutex<Vec<Todo>>,
+    todos_path: PathBuf,
 }
 
 impl AppState {
@@ -34,6 +38,10 @@ impl AppState {
 
     pub fn config(&self) -> Config {
         self.lock_config().clone()
+    }
+
+    fn lock_todos(&self) -> MutexGuard<'_, Vec<Todo>> {
+        self.todos.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
 
@@ -236,6 +244,25 @@ fn open_settings(app: AppHandle) {
     show_settings(&app);
 }
 
+#[tauri::command]
+fn get_todos(state: State<'_, AppState>) -> Vec<Todo> {
+    state.lock_todos().clone()
+}
+
+/// Enregistre toute la liste à faire (après un ajout ou un élément coché) et la renvoie nettoyée.
+#[tauri::command]
+fn save_todos(state: State<'_, AppState>, items: Vec<Todo>) -> Result<Vec<Todo>, String> {
+    if items.len() > todos::MAX_ITEMS {
+        return Err(format!("La liste est limitée à {} éléments.", todos::MAX_ITEMS));
+    }
+    let items = todos::sanitize(items);
+    // Le verrou est gardé pendant l'écriture : deux enregistrements ne se croisent jamais.
+    let mut current = state.lock_todos();
+    todos::save(&state.todos_path, &items)?;
+    *current = items.clone();
+    Ok(items)
+}
+
 // ---------------------------------------------------------------------------
 // Démarrage
 // ---------------------------------------------------------------------------
@@ -260,9 +287,12 @@ pub fn run() {
                         .build(),
                 )?;
             }
-            let config_path = app.path().app_config_dir()?.join("config.json");
+            let config_dir = app.path().app_config_dir()?;
+            let config_path = config_dir.join("config.json");
+            let todos_path = config_dir.join("todos.json");
             let cache_dir = app.path().app_cache_dir()?;
             let config = config::load(&config_path);
+            let todo_items = todos::load(&todos_path);
 
             app.manage(AppState {
                 config: Mutex::new(config.clone()),
@@ -270,6 +300,8 @@ pub fn run() {
                 cache_dir,
                 client: feeds::build_client(),
                 pin_item: Mutex::new(None),
+                todos: Mutex::new(todo_items),
+                todos_path,
             });
 
             let pin = tray::create(app.handle(), config.always_on_top)?;
@@ -301,7 +333,9 @@ pub fn run() {
             set_always_on_top,
             sync_feed,
             test_feed,
-            open_settings
+            open_settings,
+            get_todos,
+            save_todos
         ])
         .build(tauri::generate_context!())
         .expect("erreur au lancement de Day watch");

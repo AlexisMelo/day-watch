@@ -46,3 +46,11 @@ export interface AgendaItem extends Occurrence {
 }
 
 export type EventStatus = 'past' | 'current' | 'upcoming';
+
+/** Un élément de la liste « À faire », sans date : juste une chose à ne pas oublier. */
+export interface TodoItem {
+  id: string;
+  text: string;
+  /** Date d'ajout, en millisecondes depuis 1970. */
+  createdAt: number;
+}

@@ -1,5 +1,6 @@
 import type { Backend } from './backend';
-import type { AppConfig, FeedResult } from './types';
+import { cleanTodoText } from './todos';
+import type { AppConfig, FeedResult, TodoItem } from './types';
 
 /**
  * Données fictives pour voir l'interface dans un navigateur (`npm run dev`), sans Tauri.
@@ -83,8 +84,15 @@ const DEMO_CONFIG: AppConfig = {
   dayEndHour: 22,
 };
 
+const DEMO_TODOS: TodoItem[] = [
+  { id: 'todo-1', text: 'Réserver le restaurant pour samedi', createdAt: 0 },
+  { id: 'todo-2', text: 'Renvoyer le formulaire de la mutuelle', createdAt: 0 },
+  { id: 'todo-3', text: 'Acheter un cadeau pour Sam', createdAt: 0 },
+];
+
 export function createDemoBackend(): Backend {
   let config: AppConfig = structuredClone(DEMO_CONFIG);
+  let todos: TodoItem[] = structuredClone(DEMO_TODOS);
   const listeners = new Set<(config: AppConfig) => void>();
   const emit = () => listeners.forEach((listener) => listener(structuredClone(config)));
 
@@ -116,6 +124,12 @@ export function createDemoBackend(): Backend {
     },
     openSettings: async () => {
       window.open('/settings.html', '_blank', 'width=560,height=720');
+    },
+    getTodos: async () => structuredClone(todos),
+    async saveTodos(items) {
+      // Gardée en mémoire seulement : la liste revient à l'exemple quand on recharge la page.
+      todos = items.map((item) => ({ ...item, text: cleanTodoText(item.text) })).filter((item) => item.text);
+      return structuredClone(todos);
     },
     openUrl: async (url) => {
       window.open(url, '_blank', 'noopener');

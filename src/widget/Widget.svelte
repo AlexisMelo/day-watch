@@ -21,6 +21,7 @@
   import type { AgendaItem, AppConfig, EventStatus } from '../lib/types';
   import EventDetails from './EventDetails.svelte';
   import Timeline from './Timeline.svelte';
+  import TodoList from './TodoList.svelte';
 
   let { backend }: { backend: Backend } = $props();
 
@@ -369,6 +370,8 @@
       {/if}
     {/if}
   </div>
+
+  <TodoList {backend} />
 
   {#if showIssues && issues.length}
     <div class="issue-panel" role="status">
