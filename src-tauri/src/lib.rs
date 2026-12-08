@@ -59,7 +59,17 @@ pub fn toggle_widget(app: &AppHandle) {
     }
 }
 
+/// Ouvre (ou réaffiche) la fenêtre des réglages.
+///
+/// Sous Windows, créer une fenêtre depuis le fil principal (menu de l'icône, commande
+/// synchrone) fige toute l'app : WebView2 attend la boucle d'événements que l'appel
+/// occupe déjà, et la fenêtre reste blanche. Le travail se fait donc dans un fil à part.
 pub fn show_settings(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || open_settings_window(&app));
+}
+
+fn open_settings_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(SETTINGS) {
         let _ = window.unminimize();
         let _ = window.show();
