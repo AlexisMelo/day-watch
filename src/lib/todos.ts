@@ -72,3 +72,40 @@ export function createSaveQueue(
     return idle;
   };
 }
+
+/** Déplace l'élément de la place `from` à la place `to`. */
+export function moveTodo(items: TodoItem[], from: number, to: number): TodoItem[] {
+  if (from === to || from < 0 || from >= items.length) return items;
+  const next = items.slice();
+  const [moved] = next.splice(from, 1);
+  next.splice(Math.max(0, Math.min(to, next.length)), 0, moved);
+  return next;
+}
+
+/** Remplace le texte d'un élément. Un texte vide ou inchangé ne change rien : on garde l'ancien. */
+export function editTodo(items: TodoItem[], id: string, raw: string): TodoItem[] {
+  const text = cleanTodoText(raw);
+  const current = items.find((item) => item.id === id);
+  if (!text || !current || current.text === text) return items;
+  return items.map((item) => (item.id === id ? { ...item, text } : item));
+}
+
+/**
+ * Place visée par la ligne qu'on fait glisser : elle passe devant (ou derrière) une voisine dès
+ * que son centre dépasse le milieu de celle-ci. `mids` : milieu de chaque ligne au départ.
+ */
+export function dropIndex(mids: number[], from: number, center: number): number {
+  let to = from;
+  mids.forEach((mid, i) => {
+    if (i < from && center < mid) to = Math.min(to, i);
+    if (i > from && center > mid) to = Math.max(to, i);
+  });
+  return to;
+}
+
+/** Décalage d'une ligne voisine pendant le glissement : elle s'écarte de `size` pour faire la place. */
+export function dragShift(index: number, from: number, to: number, size: number): number {
+  if (from < to && index > from && index <= to) return -size;
+  if (to < from && index >= to && index < from) return size;
+  return 0;
+}

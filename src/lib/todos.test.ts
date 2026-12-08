@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { addTodo, cleanTodoText, createSaveQueue, MAX_TODO_CHARS, removeTodo, restoreTodo } from './todos';
+import {
+  addTodo,
+  cleanTodoText,
+  createSaveQueue,
+  dragShift,
+  dropIndex,
+  editTodo,
+  MAX_TODO_CHARS,
+  moveTodo,
+  removeTodo,
+  restoreTodo,
+} from './todos';
 import type { TodoItem } from './types';
 
 const todo = (id: string, text = id): TodoItem => ({ id, text, createdAt: 0 });
@@ -41,6 +52,46 @@ describe('liste', () => {
   it('ignore un identifiant inconnu', () => {
     const items = [todo('a')];
     expect(removeTodo(items, 'x')).toEqual({ items, removed: null });
+  });
+});
+
+describe('modifier et déplacer', () => {
+  const ids = (items: TodoItem[]) => items.map((t) => t.id);
+
+  it('déplace un élément vers le bas ou vers le haut', () => {
+    const items = [todo('a'), todo('b'), todo('c'), todo('d')];
+    expect(ids(moveTodo(items, 0, 2))).toEqual(['b', 'c', 'a', 'd']);
+    expect(ids(moveTodo(items, 3, 1))).toEqual(['a', 'd', 'b', 'c']);
+    expect(moveTodo(items, 1, 1)).toBe(items);
+  });
+
+  it('remplace le texte, nettoyé', () => {
+    const items = [todo('a', 'Ancien'), todo('b', 'Autre')];
+    const next = editTodo(items, 'a', '  Nouveau\n texte ');
+    expect(next.map((t) => t.text)).toEqual(['Nouveau texte', 'Autre']);
+    expect(next[0].createdAt).toBe(items[0].createdAt);
+  });
+
+  it('garde le texte si le nouveau est vide ou identique', () => {
+    const items = [todo('a', 'Texte')];
+    expect(editTodo(items, 'a', '   ')).toBe(items);
+    expect(editTodo(items, 'a', ' Texte ')).toBe(items);
+    expect(editTodo(items, 'x', 'Autre')).toBe(items);
+  });
+
+  it('trouve la place visée en passant le milieu des voisines', () => {
+    // Quatre lignes de 20 px : milieux à 10, 30, 50, 70. On fait glisser la deuxième (centre 30).
+    const mids = [10, 30, 50, 70];
+    expect(dropIndex(mids, 1, 30)).toBe(1);
+    expect(dropIndex(mids, 1, 49)).toBe(1);
+    expect(dropIndex(mids, 1, 51)).toBe(2);
+    expect(dropIndex(mids, 1, 90)).toBe(3);
+    expect(dropIndex(mids, 1, 9)).toBe(0);
+  });
+
+  it('écarte les voisines entre le départ et la place visée', () => {
+    expect([0, 1, 2, 3].map((i) => dragShift(i, 1, 3, 20))).toEqual([0, 0, -20, -20]);
+    expect([0, 1, 2, 3].map((i) => dragShift(i, 2, 0, 20))).toEqual([20, 20, 0, 0]);
   });
 });
 
