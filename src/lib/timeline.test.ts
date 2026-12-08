@@ -108,14 +108,27 @@ describe('colonnes', () => {
 });
 
 describe('plage visible', () => {
-  it('montre 9 h – 22 h par défaut', () => {
-    expect(defaultTopMinute(null)).toBe(540);
-    expect(defaultTopMinute(14 * 60)).toBe(540);
+  const view = { start: 9 * 60, end: 22 * 60 };
+
+  it('commence au début de la plage réglée', () => {
+    expect(defaultTopMinute(null, view)).toBe(540);
+    expect(defaultTopMinute(14 * 60, view)).toBe(540);
+    expect(defaultTopMinute(null, { start: 7 * 60, end: 20 * 60 })).toBe(420);
   });
 
   it('suit l’heure actuelle quand elle sort de la plage', () => {
-    expect(defaultTopMinute(7 * 60 + 30)).toBe(7 * 60);
-    expect(defaultTopMinute(23 * 60)).toBe(10 * 60 + 30);
-    expect(defaultTopMinute(23 * 60 + 50)).toBe(11 * 60);
+    expect(defaultTopMinute(7 * 60 + 30, view)).toBe(7 * 60);
+    expect(defaultTopMinute(23 * 60, view)).toBe(10 * 60 + 30);
+    expect(defaultTopMinute(23 * 60 + 50, view)).toBe(11 * 60);
+  });
+
+  it('garde une marge raisonnable pour une plage très courte', () => {
+    // Plage d'une heure : marge réduite à 15 min.
+    expect(defaultTopMinute(11 * 60, { start: 9 * 60, end: 10 * 60 })).toBe(10 * 60 + 15);
+  });
+
+  it('montre toute la journée quand la plage va de 0 h à 24 h', () => {
+    expect(defaultTopMinute(3 * 60, { start: 0, end: 24 * 60 })).toBe(0);
+    expect(defaultTopMinute(23 * 60 + 50, { start: 0, end: 24 * 60 })).toBe(0);
   });
 });

@@ -2,9 +2,6 @@ import type { AgendaItem } from './types';
 
 /** La journée affichée va de 0 h à 24 h, en minutes. */
 export const DAY_MINUTES = 24 * 60;
-/** Plage visible par défaut : de 9 h à 22 h. */
-export const VIEW_START = 9 * 60;
-export const VIEW_END = 22 * 60;
 /** Marge gardée autour de la barre « maintenant » quand elle sort de la plage par défaut. */
 const NOW_MARGIN = 30;
 
@@ -30,12 +27,19 @@ export function minuteOfDay(time: number, range: { start: number; end: number })
   return date.getHours() * 60 + date.getMinutes() + date.getSeconds() / 60;
 }
 
-/** Minute à placer en haut de la zone visible : 9 h, sauf si l'heure actuelle tomberait hors de la plage. */
-export function defaultTopMinute(nowMinute: number | null): number {
-  const span = VIEW_END - VIEW_START;
-  if (nowMinute === null || (nowMinute >= VIEW_START && nowMinute <= VIEW_END - NOW_MARGIN)) return VIEW_START;
-  if (nowMinute < VIEW_START) return Math.max(0, nowMinute - NOW_MARGIN);
-  return Math.min(DAY_MINUTES - span, nowMinute - span + NOW_MARGIN);
+/** Plage visible réglée par l'utilisateur, en minutes depuis minuit. */
+export interface ViewRange {
+  start: number;
+  end: number;
+}
+
+/** Minute à placer en haut de la zone visible : le début de la plage, sauf si l'heure actuelle en sortirait. */
+export function defaultTopMinute(nowMinute: number | null, view: ViewRange): number {
+  const span = view.end - view.start;
+  const margin = Math.min(NOW_MARGIN, span / 4);
+  if (nowMinute === null || (nowMinute >= view.start && nowMinute <= view.end - margin)) return view.start;
+  if (nowMinute < view.start) return Math.max(0, nowMinute - margin);
+  return Math.min(DAY_MINUTES - span, nowMinute - span + margin);
 }
 
 const overlaps = (a: TimelineBlock, b: TimelineBlock) => a.top < b.top + b.height && b.top < a.top + a.height;

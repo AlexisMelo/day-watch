@@ -79,6 +79,8 @@ const DEMO_CONFIG: AppConfig = {
   alwaysOnTop: true,
   autostart: true,
   hideDeclined: true,
+  dayStartHour: 9,
+  dayEndHour: 22,
 };
 
 export function createDemoBackend(): Backend {

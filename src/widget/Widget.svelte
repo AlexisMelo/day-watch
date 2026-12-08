@@ -29,7 +29,7 @@
   const LAYOUT_PERIOD = 5 * MINUTE;
   const RETRY_DELAY = 2 * MINUTE;
   const MAX_RETRIES = 3;
-  /** Sans action pendant ce délai, le widget revient sur aujourd'hui et sur la plage 9 h – 22 h. */
+  /** Sans action pendant ce délai, le widget revient sur aujourd'hui et sur la plage horaire réglée. */
   const IDLE_DELAY = 5 * MINUTE;
 
   // Le backend est fixé une fois pour toutes au lancement de la fenêtre.
@@ -68,6 +68,8 @@
   });
   const view = $derived(splitDay(items, range));
   const nowMinute = $derived(isToday ? minuteOfDay(layoutNow, range) : null);
+  /** Plage horaire réglée qui remplit la hauteur du widget (9 h – 22 h par défaut). */
+  const dayView = $derived({ start: (config?.dayStartHour ?? 9) * 60, end: (config?.dayEndHour ?? 22) * 60 });
   const nextItem = $derived(isToday ? nextUpcoming(view.timed, layoutNow) : null);
   const enabledFeeds = $derived(config?.feeds.filter((feed) => feed.enabled).length ?? 0);
   const total = $derived(view.timed.length + view.allDay.length);
@@ -142,8 +144,11 @@
     const feedsChanged = signature !== feedsSignature;
     const declinedChanged = config !== null && config.hideDeclined !== next.hideDeclined;
     const refreshChanged = config !== null && config.refreshMinutes !== next.refreshMinutes;
+    const hoursChanged =
+      config !== null && (config.dayStartHour !== next.dayStartHour || config.dayEndHour !== next.dayEndHour);
     feedsSignature = signature;
     config = next;
+    if (hoursChanged) void recenter(true);
     if (feedsChanged) {
       refreshNow();
       return;
@@ -184,11 +189,11 @@
     void recenter();
   }
 
-  /** Revient sur la plage 9 h – 22 h (ou sur l'heure actuelle si elle en sort), sans gêner l'utilisateur. */
+  /** Revient sur la plage réglée (ou sur l'heure actuelle si elle en sort), sans gêner l'utilisateur. */
   async function recenter(force = false) {
     if (!force && Date.now() - lastInteraction < IDLE_DELAY) return;
     await tick();
-    timeline?.scrollToMinute(defaultTopMinute(nowMinute));
+    timeline?.scrollToMinute(defaultTopMinute(nowMinute, dayView));
   }
 
   // --- Actions -----------------------------------------------------------------
@@ -342,6 +347,7 @@
         bind:this={timeline}
         items={view.timed}
         {range}
+        view={dayView}
         {nowMinute}
         clockLabel={formatClock(clockNow)}
         selectedId={expandedKey}

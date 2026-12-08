@@ -13,6 +13,9 @@ export interface AppConfig {
   alwaysOnTop: boolean;
   autostart: boolean;
   hideDeclined: boolean;
+  /** Plage visible du widget, en heures : de `dayStartHour` (0 à 23) à `dayEndHour` (1 à 24). */
+  dayStartHour: number;
+  dayEndHour: number;
 }
 
 /** Réponse de la commande native `sync_feed`. */

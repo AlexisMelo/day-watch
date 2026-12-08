@@ -1,11 +1,12 @@
 <script lang="ts">
   import { formatTimeRange, itemId } from '../lib/agenda';
-  import { DAY_MINUTES, layoutDay, VIEW_END, VIEW_START } from '../lib/timeline';
+  import { DAY_MINUTES, layoutDay, type ViewRange } from '../lib/timeline';
   import type { AgendaItem, EventStatus } from '../lib/types';
 
   let {
     items,
     range,
+    view,
     nowMinute,
     clockLabel,
     selectedId,
@@ -15,6 +16,8 @@
   }: {
     items: AgendaItem[];
     range: { start: number; end: number };
+    /** Plage réglée (en minutes) qui remplit la hauteur visible. */
+    view: ViewRange;
     /** Position de la barre « maintenant », ou null pour un autre jour qu'aujourd'hui. */
     nowMinute: number | null;
     clockLabel: string;
@@ -24,7 +27,7 @@
     onselect: (item: AgendaItem) => void;
   } = $props();
 
-  /** La plage 9 h – 22 h remplit la hauteur visible ; en dessous de ce seuil, on fait défiler. */
+  /** La plage réglée remplit la hauteur visible, sans descendre sous ce seuil par heure. */
   const MIN_HOUR_PX = 20;
   /** Hauteur minimale d'un rendez-vous : de quoi lire une ligne de titre. */
   const MIN_BLOCK_PX = 16;
@@ -38,9 +41,10 @@
   let scroller = $state<HTMLElement>();
   let viewportHeight = $state(0);
   /** Minute affichée en haut, gardée quand la fenêtre change de taille. */
-  let topMinute = VIEW_START;
+  // svelte-ignore state_referenced_locally
+  let topMinute = view.start;
 
-  const hourPx = $derived(Math.max(MIN_HOUR_PX, viewportHeight / ((VIEW_END - VIEW_START) / 60)));
+  const hourPx = $derived(Math.max(MIN_HOUR_PX, viewportHeight / ((view.end - view.start) / 60)));
   const minutePx = $derived(hourPx / 60);
   const blocks = $derived(layoutDay(items, range, MIN_BLOCK_PX / minutePx));
 

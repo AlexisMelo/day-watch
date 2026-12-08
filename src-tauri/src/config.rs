@@ -11,6 +11,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub const DEFAULT_REFRESH_MINUTES: u32 = 15;
 pub const MIN_REFRESH_MINUTES: u32 = 5;
 pub const MAX_REFRESH_MINUTES: u32 = 240;
+/// Plage horaire visible par défaut dans le widget : de 9 h à 22 h.
+pub const DEFAULT_DAY_START_HOUR: u8 = 9;
+pub const DEFAULT_DAY_END_HOUR: u8 = 22;
 const DEFAULT_COLOR: &str = "#7F77DD";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -44,6 +47,10 @@ pub struct Config {
     pub always_on_top: bool,
     pub autostart: bool,
     pub hide_declined: bool,
+    /// Heure affichée en haut du widget (0 à 23).
+    pub day_start_hour: u8,
+    /// Heure affichée en bas du widget (1 à 24), après `day_start_hour`.
+    pub day_end_hour: u8,
 }
 
 impl Default for Config {
@@ -55,6 +62,8 @@ impl Default for Config {
             always_on_top: true,
             autostart: true,
             hide_declined: true,
+            day_start_hour: DEFAULT_DAY_START_HOUR,
+            day_end_hour: DEFAULT_DAY_END_HOUR,
         }
     }
 }
@@ -69,6 +78,13 @@ impl Config {
             self.opacity = Config::default().opacity;
         }
         self.opacity = self.opacity.clamp(0.3, 1.0);
+        // Une plage incohérente ne doit pas faire perdre le reste des réglages : on revient au défaut.
+        self.day_start_hour = self.day_start_hour.min(23);
+        self.day_end_hour = self.day_end_hour.clamp(1, 24);
+        if self.day_end_hour <= self.day_start_hour {
+            self.day_start_hour = DEFAULT_DAY_START_HOUR;
+            self.day_end_hour = DEFAULT_DAY_END_HOUR;
+        }
 
         let mut seen = HashSet::new();
         for feed in &mut self.feeds {
@@ -181,6 +197,39 @@ mod tests {
         .unwrap();
         assert_eq!(config.refresh_minutes, MIN_REFRESH_MINUTES);
         assert_eq!(config.opacity, 1.0);
+    }
+
+    #[test]
+    fn plage_horaire_par_defaut_pour_un_ancien_fichier() {
+        let config: Config = serde_json::from_str(r#"{ "feeds": [], "refreshMinutes": 15 }"#).unwrap();
+        let config = config.sanitized().unwrap();
+        assert_eq!((config.day_start_hour, config.day_end_hour), (9, 22));
+    }
+
+    #[test]
+    fn borne_la_plage_horaire() {
+        let config = Config {
+            day_start_hour: 0,
+            day_end_hour: 99,
+            ..Config::default()
+        }
+        .sanitized()
+        .unwrap();
+        assert_eq!((config.day_start_hour, config.day_end_hour), (0, 24));
+    }
+
+    #[test]
+    fn revient_au_defaut_si_la_fin_precede_le_debut() {
+        for (start, end) in [(18, 8), (30, 0), (12, 12)] {
+            let config = Config {
+                day_start_hour: start,
+                day_end_hour: end,
+                ..Config::default()
+            }
+            .sanitized()
+            .unwrap();
+            assert_eq!((config.day_start_hour, config.day_end_hour), (9, 22));
+        }
     }
 
     #[test]

@@ -10,6 +10,8 @@
 
   const PALETTE = ['#7F77DD', '#1D9E75', '#D85A30', '#D4537E', '#BA7517', '#378ADD', '#639922', '#E24B4A'];
   const REFRESH_CHOICES = [5, 10, 15, 30, 60];
+  const START_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+  const END_HOURS = Array.from({ length: 24 }, (_, hour) => hour + 1);
 
   let draft = $state<AppConfig | null>(null);
   let savedJson = $state('');
@@ -145,6 +147,24 @@
           {/each}
         </select>
       </label>
+      <div class="field">
+        <span id="day-range-label">Plage horaire affichée</span>
+        <span class="hours" role="group" aria-labelledby="day-range-label">
+          de
+          <select aria-label="Heure de début" bind:value={draft.dayStartHour}>
+            {#each START_HOURS as hour (hour)}
+              <option value={hour} disabled={hour >= draft.dayEndHour}>{hour} h</option>
+            {/each}
+          </select>
+          à
+          <select aria-label="Heure de fin" bind:value={draft.dayEndHour}>
+            {#each END_HOURS as hour (hour)}
+              <option value={hour} disabled={hour <= draft.dayStartHour}>{hour} h</option>
+            {/each}
+          </select>
+        </span>
+      </div>
+      <p class="note">Cette plage remplit la hauteur du widget ; fais défiler pour voir le reste de la journée.</p>
       <label class="field">
         <span>Opacité du fond</span>
         <span class="range">
@@ -273,6 +293,17 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+  }
+  .hours {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--fg-2);
+  }
+  .note {
+    margin: -6px 0 0;
+    font-size: 12px;
+    color: var(--fg-3);
   }
   .range {
     display: inline-flex;
