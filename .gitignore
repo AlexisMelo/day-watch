@@ -1,0 +1,25 @@
+# Dépendances et fichiers générés
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/schemas/
+*.tsbuildinfo
+
+# Données personnelles : ne jamais versionner
+# (les réglages réels vivent dans %APPDATA%\com.daywatch.widget, hors du dépôt)
+config.json
+*.ics
+!tests/fixtures/*.ics
+.env
+.env.*
+*.pem
+*.key
+
+# Éditeurs et outils locaux
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.claude/
+*.log
+.DS_Store
+Thumbs.db
