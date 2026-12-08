@@ -7,6 +7,7 @@ import {
   formatDuration,
   formatSince,
   formatTimeRange,
+  formatWhen,
   nextUpcoming,
   splitDay,
   statusAt,
@@ -58,7 +59,7 @@ describe('statuts et prochain rendez-vous', () => {
     item('A', '09:30', '10:45'),
     item('A', '09:30', '10:45'),
     item('C', '14:00', '15:00'),
-  ]).timed;
+  ], dayRange(dateFromKey('2026-12-08'))).timed;
 
   it('trie et dédoublonne', () => {
     expect(timed.map((i) => i.title)).toEqual(['A', 'B', 'C']);
@@ -72,6 +73,47 @@ describe('statuts et prochain rendez-vous', () => {
   it('trouve le prochain rendez-vous', () => {
     expect(nextUpcoming(timed, at('10:20'))?.title).toBe('B');
     expect(nextUpcoming(timed, at('16:00'))).toBeNull();
+  });
+});
+
+describe('rangée du haut', () => {
+  const day = (key: string) => dayRange(dateFromKey(key));
+  const split = (items: AgendaItem[], key = '2026-12-25') => {
+    const view = splitDay(items, day(key));
+    return { haut: view.allDay.map((i) => i.title), journee: view.timed.map((i) => i.title) };
+  };
+  // Du 24 décembre 19:00 au 27 décembre 23:00.
+  const marathon = item('Marathon', '19:00', '23:00', { start: at('19:00', '2026-12-24'), end: at('23:00', '2026-12-27') });
+
+  it('met en haut les rendez-vous « journée entière »', () => {
+    const conges = item('Congés', '00:00', '00:00', { allDay: true, end: at('00:00', '2026-12-10') });
+    expect(split([conges], '2026-12-08')).toEqual({ haut: ['Congés'], journee: [] });
+  });
+
+  it('met en haut un rendez-vous de plusieurs jours, du premier au dernier jour', () => {
+    for (const key of ['2026-12-24', '2026-12-25', '2026-12-27']) {
+      expect(split([marathon], key)).toEqual({ haut: ['Marathon'], journee: [] });
+    }
+  });
+
+  it('laisse sur la journée un rendez-vous de nuit plus court que 24 h', () => {
+    const soiree = item('Soirée', '22:00', '22:00', { end: at('02:00', '2026-12-09') });
+    expect(split([soiree], '2026-12-08')).toEqual({ haut: [], journee: ['Soirée'] });
+  });
+
+  it('met en haut un rendez-vous qui couvre une journée de 23 h', () => {
+    const garde = item('Garde', '00:00', '00:00', { start: at('00:00', '2026-03-29'), end: at('00:00', '2026-03-30') });
+    expect(split([garde], '2026-03-29')).toEqual({ haut: ['Garde'], journee: [] });
+  });
+
+  it('donne les dates d’un rendez-vous de plusieurs jours', () => {
+    const range = day('2026-12-25');
+    expect(formatWhen(marathon, range)).toBe('Du jeu. 24 déc. 19:00 au dim. 27 déc. 23:00');
+    const guy = item('Guy', '00:00', '00:00', { allDay: true, start: at('00:00', '2026-12-04'), end: at('00:00', '2026-12-07') });
+    expect(formatWhen(guy, day('2026-12-05'))).toBe('Du ven. 4 déc. au dim. 6 déc.');
+    const conges = item('Congés', '00:00', '00:00', { allDay: true, end: at('00:00', '2026-12-09') });
+    expect(formatWhen(conges, day('2026-12-08'))).toBe('Journée entière');
+    expect(formatWhen(item('X', '09:30', '10:45'), day('2026-12-08'))).toBe('09:30 – 10:45');
   });
 });
 

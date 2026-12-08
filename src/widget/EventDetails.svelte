@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatTimeRange } from '../lib/agenda';
+  import { formatWhen } from '../lib/agenda';
   import Icon from '../lib/Icon.svelte';
   import type { AgendaItem } from '../lib/types';
 
@@ -26,7 +26,7 @@
     </button>
   </div>
   <div class="when">
-    {item.allDay ? 'Journée entière' : formatTimeRange(item, range)}{#if note}<span class="note"> · {note}</span>{/if}
+    {formatWhen(item, range)}{#if note}<span class="note"> · {note}</span>{/if}
   </div>
   <div class="line">{item.feedName}</div>
   {#if item.location}

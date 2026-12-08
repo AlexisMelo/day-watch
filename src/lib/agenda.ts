@@ -1,6 +1,7 @@
 import type { AgendaItem, EventStatus } from './types';
 
 const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
 
 /** Clé de jour local « AAAA-MM-JJ ». */
 export function dayKey(date: Date): string {
@@ -28,8 +29,20 @@ export function itemId(item: AgendaItem): string {
   return `${item.feedId}|${item.key}`;
 }
 
-/** Sépare et trie les événements « journée entière » et ceux avec horaire. Supprime les doublons. */
-export function splitDay(items: AgendaItem[]): { allDay: AgendaItem[]; timed: AgendaItem[] } {
+/**
+ * Rendez-vous affiché dans la rangée du haut plutôt que sur la journée : « journée entière »,
+ * ou rendez-vous avec horaire qui dure 24 h ou plus, ou qui couvre toute la journée affichée.
+ */
+export function isWholeDay(item: AgendaItem, range: { start: number; end: number }): boolean {
+  if (item.allDay) return true;
+  return item.end - item.start >= DAY || (item.start <= range.start && item.end >= range.end);
+}
+
+/** Sépare et trie les rendez-vous de la rangée du haut et ceux placés sur la journée. Supprime les doublons. */
+export function splitDay(
+  items: AgendaItem[],
+  range: { start: number; end: number },
+): { allDay: AgendaItem[]; timed: AgendaItem[] } {
   const seen = new Set<string>();
   const allDay: AgendaItem[] = [];
   const timed: AgendaItem[] = [];
@@ -37,7 +50,7 @@ export function splitDay(items: AgendaItem[]): { allDay: AgendaItem[]; timed: Ag
     const id = itemId(item);
     if (seen.has(id)) continue;
     seen.add(id);
-    (item.allDay ? allDay : timed).push(item);
+    (isWholeDay(item, range) ? allDay : timed).push(item);
   }
   allDay.sort((a, b) => a.title.localeCompare(b.title, 'fr'));
   timed.sort((a, b) => a.start - b.start || a.end - b.end || a.title.localeCompare(b.title, 'fr'));
@@ -69,6 +82,7 @@ export function formatDuration(ms: number): string {
 
 const clockFormat = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const dayFormat = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+const shortDayFormat = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 
 export function formatClock(time: number | Date): string {
   return clockFormat.format(time);
@@ -85,6 +99,23 @@ export function formatTimeRange(item: AgendaItem, range: { start: number; end: n
   if (item.end === item.start) return from;
   const to = item.end > range.end ? '…' : formatClock(item.end);
   return `${from} – ${to}`;
+}
+
+/**
+ * Horaire complet pour le panneau de détails : « 09:30 – 10:45 », « Journée entière »,
+ * ou les deux bornes avec leur date quand le rendez-vous s'étale sur plusieurs jours.
+ */
+export function formatWhen(item: AgendaItem, range: { start: number; end: number }): string {
+  // Fin exclue : un rendez-vous qui finit à minuit appartient encore à la veille.
+  const lastInstant = Math.max(item.start, item.end - 1);
+  const sameDay = dayKey(new Date(item.start)) === dayKey(new Date(lastInstant));
+  if (item.allDay) {
+    return sameDay ? 'Journée entière' : `Du ${shortDayFormat.format(item.start)} au ${shortDayFormat.format(lastInstant)}`;
+  }
+  if (sameDay) return formatTimeRange(item, range);
+  const from = `${shortDayFormat.format(item.start)} ${formatClock(item.start)}`;
+  const to = `${shortDayFormat.format(item.end)} ${formatClock(item.end)}`;
+  return `Du ${from} au ${to}`;
 }
 
 /** « à l'instant », « il y a 4 min », « il y a 2 h ». */

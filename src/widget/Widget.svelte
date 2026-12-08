@@ -66,7 +66,7 @@
     void dataVersion;
     return config ? store.itemsFor(config, range.start, range.end) : [];
   });
-  const view = $derived(splitDay(items));
+  const view = $derived(splitDay(items, range));
   const nowMinute = $derived(isToday ? minuteOfDay(layoutNow, range) : null);
   const nextItem = $derived(isToday ? nextUpcoming(view.timed, layoutNow) : null);
   const enabledFeeds = $derived(config?.feeds.filter((feed) => feed.enabled).length ?? 0);

@@ -47,6 +47,8 @@ function demoBodies(): Record<string, string> {
       event('pro-3', tomorrow, '10:00', '11:00', 'Comité de pilotage', ['LOCATION:Salle A']),
       event('pro-4', today, '10:00', '10:30', 'Point budget trimestriel avec la direction financière'),
       event('pro-5', today, '14:30', '14:45', 'Appel rapide avec le support informatique'),
+      // Rendez-vous avec horaire sur plusieurs jours : affiché dans la rangée du haut.
+      ['BEGIN:VEVENT', 'UID:pro-6', `DTSTART:${stamp(shift(-1), '19:00')}`, `DTEND:${stamp(tomorrow, '23:00')}`, 'SUMMARY:Salon professionnel', 'LOCATION:Paris Expo', 'END:VEVENT'].join('\r\n'),
     ]),
     'demo-gmail': calendar('Gmail', [
       event('gm-1', today, '09:30', '10:45', 'Atelier client Dupont', [
